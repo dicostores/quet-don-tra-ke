@@ -2,15 +2,28 @@
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#14202b">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
-<style>
-body{margin:0 auto;max-width:640px;padding:10px 10px 80px;font:16px system-ui,sans-serif;background:#eef1f4;color:#14202b}
-input,select,button{font:inherit;padding:11px;border:1px solid #aab4be;border-radius:8px;background:#fff;color:inherit;box-sizing:border-box}
-button{font-weight:600}.go{background:#e8500e;border-color:#e8500e;color:#fff;font-size:22px;width:100%}
-.w{width:100%;margin:5px 0}.r{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.r>*{flex:1}
-nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#14202b;padding:6px;gap:6px}nav button{flex:1}
-.it{background:#fff;border-radius:8px;padding:9px;margin:5px 0;overflow-wrap:anywhere}.dup{background:#ffd0d0}
-.ke{font-size:56px;font-weight:900;color:#e8500e;line-height:1.1}.it img{max-width:100%;max-height:260px;display:block}
-#q{font-size:28px;font-weight:700}dialog{border:4px solid #c00;border-radius:12px;max-width:90%}
+<meta name="referrer" content="no-referrer"><style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#17212b;--mut:#667;--line:#e1e4e9;--ac:#ea5410;--soft:#fff0e8}
+@media(prefers-color-scheme:dark){:root{--bg:#101318;--card:#1b2028;--ink:#eef1f4;--mut:#9aa4b0;--line:#2d343f;--soft:#33221a;color-scheme:dark}}
+body{margin:0 auto;max-width:560px;padding:14px 14px 100px;font:16px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+input,select,button{font:inherit;min-height:48px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:inherit;box-sizing:border-box;min-width:0}
+input:focus,select:focus{outline:2px solid var(--ac);border-color:transparent}
+input[type=checkbox]{min-height:0;width:22px;height:22px;accent-color:var(--ac);vertical-align:middle}
+button{font-weight:600}button:active{transform:scale(.97)}
+.go,#mic,#ok{background:var(--ac);border-color:var(--ac);color:#fff}
+.go,#mic{width:100%;min-height:60px;font-size:19px;border-radius:18px;box-shadow:0 6px 18px #ea541040}
+.go::before{content:"📷  "}#mic::before{content:"🎤  "}
+.w{width:100%;margin:6px 0}.r{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;align-items:center}.r>*{flex:1}
+details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:0 12px;margin:12px 0}summary{padding:14px 2px;font-weight:600;cursor:pointer}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;gap:8px;background:var(--card);border-top:1px solid var(--line);padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
+nav button{flex:1;border:0;color:var(--mut)}nav button.on{background:var(--soft);color:var(--ac)}
+.it{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:8px 0;overflow-wrap:anywhere}
+.dup{border-color:#e5484d;background:#e5484d22}
+.ke{font-size:54px;font-weight:900;color:var(--ac);background:var(--soft);border-radius:14px;text-align:center;margin-bottom:10px;line-height:1.35}
+.it img{width:100%;max-height:320px;object-fit:contain;display:block;margin:10px 0;border-radius:12px}
+.acts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.acts button{font-size:14px;padding:6px}
+#q{font-size:24px;font-weight:700;min-height:62px;border-radius:18px}dialog{border:3px solid #e5484d;border-radius:18px;max-width:88%;background:var(--card);color:var(--ink)}
 [hidden]{display:none!important}
 </style></head><body>
 <section id="s1">
@@ -20,16 +33,16 @@ nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#14202b;paddi
 <button class="go" id="scan" data-en="Scan">Quét mã</button>
 <input class="w" id="manual" data-en="Type code / hardware scanner, then Enter" placeholder="Gõ mã / máy quét rời rồi Enter">
 <div class="r"><button id="xls" data-en="Export Excel">Xuất Excel</button><button id="send" data-en="Send unsent">Gửi lại Sheet</button><button id="clr" data-en="Clear history">Xóa lịch sử</button></div>
-<input class="w" id="url" data-en="Google Apps Script URL" placeholder="Link Google Apps Script (/exec)">
+<details><summary data-en="Settings">Cài đặt</summary><input class="w" id="url" data-en="Google Apps Script URL" placeholder="Link Google Apps Script (/exec)"></details>
 <div id="st"></div><div id="hist"></div>
 </section>
 <section id="s2" hidden>
 <input class="w" id="q" data-en="Product code or name" placeholder="Mã SP hoặc tên" autocomplete="off">
-<div class="r"><button id="qx" data-en="Clear">Xóa nhanh</button><button id="mic" data-en="Voice search">Thu âm giọng nói</button></div>
-<div class="r"><label><input type="checkbox" id="tts" checked> <span data-en="Read shelf aloud">Đọc vị trí bằng giọng nói</span></label><button id="stop" data-en="Stop">Dừng đọc</button></div>
+<button id="mic" data-en="Voice search">Thu âm giọng nói</button>
+<div class="r"><button id="qx" data-en="Clear">Xóa nhanh</button><button id="stop" data-en="Stop">Dừng đọc</button></div>
+<label><input type="checkbox" id="tts" checked> <span data-en="Read shelf aloud">Đọc vị trí bằng giọng nói</span></label>
 <div id="card"></div><div id="list"></div>
-<div class="r"><button id="add" data-en="+ Add">+ Thêm mới</button><button id="imp" data-en="Import Excel/CSV">Nhập Excel/CSV</button><button id="exp" data-en="Export">Xuất Excel</button><button id="csv">Xuất CSV</button></div>
-<div class="r"><button id="up" data-en="Push to Sheet">Đẩy lên Sheet</button><button id="down" data-en="Pull from Sheet">Tải từ Sheet</button></div>
+<details><summary data-en="Manage data">Quản lý dữ liệu</summary><div class="grid"><button id="add" data-en="+ Add">+ Thêm mới</button><button id="imp" data-en="Import Excel/CSV">Nhập Excel/CSV</button><button id="exp" data-en="Export">Xuất Excel</button><button id="csv">Xuất CSV</button><button id="up" data-en="Push to Sheet">Đẩy lên Sheet</button><button id="down" data-en="Pull from Sheet">Tải từ Sheet</button></div></details>
 <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
 <div id="form" class="it" hidden><input class="w" id="f0" placeholder="Mã SP"><input class="w" id="f1" placeholder="Tên SP viết tắt"><input class="w" id="f2" placeholder="Vị trí kệ (B2)"><input class="w" id="f3" placeholder="Link ảnh"><input class="w" type="file" id="pic" accept="image/*"><div id="fst"></div><div class="r"><button id="ok" data-en="Save">Lưu</button><button id="no" data-en="Cancel">Hủy</button></div></div>
 </section>
@@ -69,12 +82,18 @@ const db=new Promise(r=>{const o=indexedDB.open('vitrike',1);o.onupgradeneeded=(
 const persist=async()=>(await db).transaction('k','readwrite').objectStore('k').put(items,'all');
 db.then(d=>{const g=d.transaction('k').objectStore('k').get('all');g.onsuccess=()=>items=g.result||[]});
 const flat=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toUpperCase().replace(/[^A-Z0-9]/g,'');
-const SAY={'đê':'D','dê':'D','lờ':'L','eo':'L','nờ':'N','en':'N','xê':'C','bê':'B','giê':'G','pê':'P','không':'0','một':'1','hai':'2','ba':'3','bốn':'4','năm':'5','sáu':'6','bảy':'7','tám':'8','chín':'9'};
+const SAY={};'A:a B:bê,bờ C:xê,cê,cờ D:dê,dờ,đê,đờ,đề E:e F:ép,phờ G:giê,gờ,ghê H:hát,hờ I:i J:giây K:ca,kờ L:lờ,eo,el,lờn M:em,mờ,mơ N:nờ,en,anh-nờ O:o P:pê,pờ,bi Q:quy,quờ,cu R:rờ S:ét,sờ T:tê,tờ U:u V:vê,vờ W:đúp X:ích,xờ Y:y Z:dét 0:không,linh 1:một,mốt,mười 2:hai 3:ba 4:bốn,tư 5:năm,lăm,nhăm 6:sáu 7:bảy,bẩy 8:tám 9:chín'.split(' ').forEach(g=>{const[c,w]=g.split(':');w.split(',').forEach(x=>SAY[x]=c)});
+const spoken=q=>q.normalize('NFC').toLowerCase().replace(/mươi(?=\s+(một|mốt|hai|ba|bốn|tư|năm|lăm|nhăm|sáu|bảy|bẩy|tám|chín))/g,' ').replace(/mươi/g,' 0').replace(/mười(?!\s+(một|mốt|hai|ba|bốn|tư|năm|lăm|nhăm|sáu|bảy|bẩy|tám|chín))/g,'10').split(/[\s.,-]+/).map(w=>SAY[w]??w).join('').toUpperCase();
 function find(q){const f=flat(q);if(!f)return[];const re=new RegExp(f.match(/\d+|[A-Z]/g).join('.{0,2}'));return items.map(x=>{const c=flat(x.ma),n=flat(x.ten);return[x,c==f?0:c.includes(f)?1:n.includes(f)?2:re.test(c)?3:9]}).filter(a=>a[1]<9).sort((a,b)=>a[1]-b[1]).slice(0,20).map(a=>a[0])}
-const spoken=q=>q.toLowerCase().split(/\s+/).map(w=>SAY[w.replace(/[.,]/g,'')]??w).join(' ');
 let hits=[];function search(){const q=$('q').value;hits=find(q);if(!hits.length)hits=find(spoken(q));$('list').innerHTML=hits.map((x,i)=>`<div class="it" data-i="${i}"><b>${esc(x.ma)}</b> ${esc(x.ten)} | Kệ ${esc(x.ke)}</div>`).join('')||($('q').value?L('Không tìm thấy','Not found'):'');$('card').innerHTML='';cur=null;if(hits.length==1)show(hits[0],false)}
-function speak(){if(!cur||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(`Kệ ${cur.ke}, ${cur.ten}, mã ${cur.ma}`);u.lang='vi-VN';speechSynthesis.speak(u)}
-let ready;function show(x,say){cur=x;ready=png(x);ready.catch(()=>{});$('card').innerHTML=`<div class="it"><div class="ke">KỆ ${esc(x.ke)}</div><b>${esc(x.ma)}</b><br>${esc(x.ten)}${x.anh?`<img src="${esc(x.anh)}" onerror="this.replaceWith('${L('Ảnh lỗi','Image error')}')">`:`<p>${L('Chưa có ảnh','No image')}</p>`}<div class="r">${[['say','Đọc lại','Read again'],['share','Chia sẻ','Share'],['dl','Tải ảnh','Download'],['copy','Copy ảnh','Copy image'],['ed','Sửa','Edit'],['del','Xóa','Delete']].map(b=>`<button data-a="${b[0]}">${L(b[1],b[2])}</button>`).join('')}</div></div>`;if(say&&$('tts').checked)speak()}
+const player=new Audio();
+function hush(){window.speechSynthesis?.cancel();player.pause()}
+function speak(){if(!cur)return;hush();const name=String(cur.ten).replace(cur.ma,'').trim();const text=`Kệ ${[...String(cur.ke)].join(' ')}, ${name}, mã ${[...String(cur.ma)].join(' ')}`;
+ const v=window.speechSynthesis?.getVoices().find(v=>/^vi/i.test(v.lang));
+ if(v){const u=new SpeechSynthesisUtterance(text);u.voice=v;u.lang=v.lang;speechSynthesis.speak(u)}
+ else{player.src='https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=vi&q='+encodeURIComponent(text.slice(0,190));player.play().catch(()=>{$('list').textContent=L('Máy chưa có giọng đọc tiếng Việt, xem cách cài trong hướng dẫn','No Vietnamese voice on this device')})}}
+window.speechSynthesis?.getVoices();
+let ready;function show(x,say){cur=x;ready=png(x);ready.catch(()=>{});$('card').innerHTML=`<div class="it"><div class="ke">KỆ ${esc(x.ke)}</div><b>${esc(x.ma)}</b><br>${esc(x.ten)}${x.anh?`<img src="${esc(x.anh)}" onerror="this.replaceWith('${L('Ảnh lỗi','Image error')}')">`:`<p>${L('Chưa có ảnh','No image')}</p>`}<div class="acts">${[['say','Đọc lại','Read again'],['share','Chia sẻ','Share'],['dl','Tải ảnh','Download'],['copy','Copy ảnh','Copy image'],['ed','Sửa','Edit'],['del','Xóa','Delete']].map(b=>`<button data-a="${b[0]}">${L(b[1],b[2])}</button>`).join('')}</div></div>`;if(say&&$('tts').checked)speak()}
 async function png(x){const c=document.createElement('canvas');c.width=800;c.height=1000;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,800,1000);
  const im=await new Promise(r=>{if(!x.anh)return r();const i=new Image();i.crossOrigin='anonymous';i.onload=()=>r(i);i.onerror=()=>r();i.src=x.anh});
  if(im){const k=Math.min(760/im.width,640/im.height);g.drawImage(im,400-im.width*k/2,340-im.height*k/2,im.width*k,im.height*k)}
@@ -87,16 +106,17 @@ $('card').onclick=async e=>{const a=e.target.dataset.a,x=cur;if(!a)return;if(a==
  if(a=='copy'){try{await navigator.clipboard.write([new ClipboardItem({'image/png':b})]);alert(L('Đã copy ảnh','Image copied'))}catch{down(b,name);alert(L('Trình duyệt chặn copy, đã tải ảnh .png','Copy blocked, downloaded .png'))}return}
  if(a=='share'){const file=new File([b],name,{type:'image/png'});if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});return}catch{}}}down(b,name)};
 $('list').onclick=e=>{const d=e.target.closest('[data-i]');if(d){show(hits[d.dataset.i],true);scrollTo(0,0)}};
-$('q').oninput=search;$('q').onkeydown=e=>{if(e.key=='Enter'&&hits[0])show(hits[0],true)};$('qx').onclick=()=>{$('q').value='';search();$('q').focus()};$('stop').onclick=()=>window.speechSynthesis?.cancel();
+$('q').oninput=search;$('q').onkeydown=e=>{if(e.key=='Enter'&&hits[0])show(hits[0],true)};$('qx').onclick=()=>{$('q').value='';search();$('q').focus()};$('stop').onclick=hush;
 let rec;const micLabel=t=>$('mic').textContent=t||L('Thu âm giọng nói','Voice search');
 function keyboardMic(code){$('q').value='';search();$('q').focus();
  const why={'not-allowed':L('Chrome đang chặn micro','Microphone blocked'),'service-not-allowed':L('Dịch vụ nhận giọng nói của máy đang tắt hoặc bị chặn','Speech service is off or blocked'),'language-not-supported':L('Máy chưa có gói tiếng Việt','Vietnamese not available'),'network':L('Lỗi mạng khi nhận giọng nói','Network error'),'audio-capture':L('Không lấy được âm thanh, có thể app khác đang dùng micro','No audio, another app may be using the mic')}[code]||L('Máy không nhận giọng nói qua web','Web speech not available');
  $('list').innerHTML=`<div class="it dup">${esc(why)} (${esc(code)}).<br><b>${L('Cách dùng ngay: chạm ô tìm kiếm rồi bấm nút micro trên bàn phím và đọc mã.','Use now: tap the search box, then the mic key on your keyboard.')}</b></div>`}
 $('mic').onclick=()=>{const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return keyboardMic('unsupported');if(rec){rec.abort();return}
- window.speechSynthesis?.cancel();const r=new R();r.lang='vi-VN';
+ hush();const r=new R();r.lang='vi-VN';r.interimResults=true;r.maxAlternatives=5;let heard=[],done=false;
  r.onerror=e=>{if(e.error=='no-speech')$('list').textContent=L('Chưa nghe thấy, bấm và đọc lại','Heard nothing, try again');else if(e.error!='aborted')keyboardMic(e.error)};
- r.onend=()=>{rec=null;micLabel()};
- r.onresult=e=>{$('q').value=e.results[0][0].transcript;search();if(hits[0])show(hits[0],true)};
+ r.onend=()=>{rec=null;micLabel();if(done||!heard.length)return;done=true;
+ const t=heard.find(a=>find(a).length||find(spoken(a)).length)||heard[0];$('q').value=find(t).length||!find(spoken(t)).length?t:spoken(t);search();if(hits[0])show(hits[0],true)};
+ r.onresult=e=>{const res=e.results[e.results.length-1];heard=[...res].map(a=>a.transcript);$('q').value=heard[0]};
  try{r.start();rec=r;micLabel(L('Đang nghe... (bấm để dừng)','Listening... (tap to stop)'))}catch(e){keyboardMic(e.name)}};
 function form(x){edit=x;['ma','ten','ke','anh'].forEach((k,i)=>$('f'+i).value=x?.[k]||'');$('pic').value='';note('');$('form').hidden=false;$('form').scrollIntoView()}
 $('add').onclick=()=>form();$('no').onclick=()=>$('form').hidden=true;
@@ -133,6 +153,6 @@ async function take(data){let n=0;for(const r of data){const [ma,ten,ke,anh]=HEA
 $('imp').onclick=()=>$('file').click();$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;const wb=/csv$/i.test(f.name)?XLSX.read(await f.text(),{type:'string',raw:true}):XLSX.read(await f.arrayBuffer());await take(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{raw:false}));e.target.value=''};
 $('up').onclick=async()=>{if(await ask(L('Đẩy lên tab ViTriKe?','Push to ViTriKe tab?'),items.length+' SP',L('Đẩy','Push'),L('Hủy','Cancel')))try{await pushAll();alert('OK')}catch(e){alert(e.message)}};
 $('down').onclick=()=>sheet()?refresh(true):alert(L('Chưa nhập link Sheet','No Sheet URL'));
-const tab=n=>{$('s1').hidden=n!=1;$('s2').hidden=n!=2;if(n==2){if(cam)$('scan').click();refresh()}};$('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);
-setLang();sync();addEventListener('online',()=>{sync();refresh()});navigator.serviceWorker?.register('sw.js');
+const tab=n=>{$('t1').className=n==1?'on':'';$('t2').className=n==2?'on':'';$('s1').hidden=n!=1;$('s2').hidden=n!=2;if(n==2){if(cam)$('scan').click();refresh()}};$('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);
+setLang();tab(1);sync();addEventListener('online',()=>{sync();refresh()});navigator.serviceWorker?.register('sw.js');
 </script></body></html>
