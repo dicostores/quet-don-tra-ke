@@ -1,0 +1,128 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Quét đơn & Tra kệ</title>
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#14202b">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<style>
+body{margin:0 auto;max-width:640px;padding:10px 10px 80px;font:16px system-ui,sans-serif;background:#eef1f4;color:#14202b}
+input,select,button{font:inherit;padding:11px;border:1px solid #aab4be;border-radius:8px;background:#fff;color:inherit;box-sizing:border-box}
+button{font-weight:600}.go{background:#e8500e;border-color:#e8500e;color:#fff;font-size:22px;width:100%}
+.w{width:100%;margin:5px 0}.r{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.r>*{flex:1}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#14202b;padding:6px;gap:6px}nav button{flex:1}
+.it{background:#fff;border-radius:8px;padding:9px;margin:5px 0;overflow-wrap:anywhere}.dup{background:#ffd0d0}
+.ke{font-size:56px;font-weight:900;color:#e8500e;line-height:1.1}.it img{max-width:100%;max-height:260px;display:block}
+#q{font-size:28px;font-weight:700}dialog{border:4px solid #c00;border-radius:12px;max-width:90%}
+[hidden]{display:none!important}
+</style></head><body>
+<section id="s1">
+<div class="r"><select id="lang"><option value="vi">Tiếng Việt</option><option value="en">English</option></select><input id="emp" data-en="Employee name" placeholder="Tên nhân viên"></div>
+<div class="r"><select id="type"></select><input id="custom" data-en="Or type your own" placeholder="Hoặc tự điền loại"></div>
+<div id="reader"></div>
+<button class="go" id="scan" data-en="Scan">Quét mã</button>
+<input class="w" id="manual" data-en="Type code / hardware scanner, then Enter" placeholder="Gõ mã / máy quét rời rồi Enter">
+<div class="r"><button id="xls" data-en="Export Excel">Xuất Excel</button><button id="send" data-en="Send unsent">Gửi lại Sheet</button><button id="clr" data-en="Clear history">Xóa lịch sử</button></div>
+<input class="w" id="url" data-en="Google Apps Script URL" placeholder="Link Google Apps Script (/exec)">
+<div id="st"></div><div id="hist"></div>
+</section>
+<section id="s2" hidden>
+<input class="w" id="q" data-en="Product code or name" placeholder="Mã SP hoặc tên" autocomplete="off">
+<div class="r"><button id="qx" data-en="Clear">Xóa nhanh</button><button id="mic" data-en="Voice search">Thu âm giọng nói</button></div>
+<div class="r"><label><input type="checkbox" id="tts" checked> <span data-en="Read shelf aloud">Đọc vị trí bằng giọng nói</span></label><button id="stop" data-en="Stop">Dừng đọc</button></div>
+<div id="card"></div><div id="list"></div>
+<div class="r"><button id="add" data-en="+ Add">+ Thêm mới</button><button id="imp" data-en="Import Excel/CSV">Nhập Excel/CSV</button><button id="exp" data-en="Export">Xuất Excel</button><button id="csv">Xuất CSV</button></div>
+<div class="r"><button id="up" data-en="Push to Sheet">Đẩy lên Sheet</button><button id="down" data-en="Pull from Sheet">Tải từ Sheet</button></div>
+<input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
+<div id="form" class="it" hidden><input class="w" id="f0" placeholder="Mã SP"><input class="w" id="f1" placeholder="Tên SP viết tắt"><input class="w" id="f2" placeholder="Vị trí kệ (B2)"><input class="w" id="f3" placeholder="Link ảnh"><input class="w" type="file" id="pic" accept="image/*"><div id="fst"></div><div class="r"><button id="ok" data-en="Save">Lưu</button><button id="no" data-en="Cancel">Hủy</button></div></div>
+</section>
+<nav><button id="t1" data-en="Scan orders">Quét đơn</button><button id="t2" data-en="Shelf lookup">Tra cứu kệ</button></nav>
+<dialog id="dlg"><h2 id="dt"></h2><p id="dm"></p><div class="r"><button id="dy"></button><button id="dn"></button></div></dialog>
+<script>
+const $=id=>document.getElementById(id), load=(k,d)=>{try{return JSON.parse(localStorage[k])}catch{return d}}, save=(k,v)=>localStorage[k]=JSON.stringify(v);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let lang=load('lang','vi'), rows=load('rows',[]), items=[], cam, busy, last='', lastAt=0, cur, edit;
+const norm=c=>String(c??'').trim().toUpperCase();
+const L=(v,e)=>lang=='en'?e:v, msg=s=>{$('st').textContent=s};
+const TYPES=[['Đơn thường','Normal'],['Đơn hoàn','Returned'],['Đơn không thành công','Failed delivery'],['Đơn hủy ngang','Cancelled midway']];
+function setLang(){document.querySelectorAll('[data-en]').forEach(e=>{const p=e.placeholder!==undefined&&e.tagName=='INPUT';e.dataset.vi??=p?e.placeholder:e.textContent;e[p?'placeholder':'textContent']=L(e.dataset.vi,e.dataset.en)});
+ const i=Math.max(0,$('type').selectedIndex);$('type').innerHTML=TYPES.map(t=>`<option value="${t[0]}">${L(...t)}</option>`).join('');$('type').selectedIndex=i;draw()}
+$('lang').value=lang;$('lang').onchange=e=>{save('lang',lang=e.target.value);setLang()};
+for(const k of ['emp','url','custom']){$(k).value=load(k,'');$(k).oninput=()=>save(k,$(k).value)}
+let ac;const unlock=()=>{ac??=new AudioContext();ac.resume()};document.addEventListener('click',unlock);
+function beep(f,n){unlock();for(let i=0;i<n;i++){const o=ac.createOscillator();o.type='square';o.frequency.value=f;o.connect(ac.destination);o.start(ac.currentTime+i*.25);o.stop(ac.currentTime+i*.25+.15)}navigator.vibrate?.(n>1?[200,100,200]:80)}
+function ask(title,text,yes,no){return new Promise(res=>{$('dt').textContent=title;$('dm').textContent=text;$('dy').textContent=yes;$('dn').textContent=no;const d=$('dlg');const end=v=>{d.close();res(v)};$('dy').onclick=()=>end(true);$('dn').onclick=()=>end(false);d.oncancel=()=>res(false);d.showModal()})}
+function draw(){$('hist').innerHTML=rows.slice(-50).reverse().map(r=>`<div class="it ${r.dup?'dup':''}"><b>${esc(r.code)}</b><br>${esc(r.time)} | ${esc(r.type)} | ${esc(r.emp)} ${r.dup?L('| TRÙNG','| DUPLICATE'):''} ${r.sent?'✓':''}</div>`).join('')}
+async function add(code){code=code.trim();if(!code||busy)return;if(norm(code)==norm(last)&&Date.now()-lastAt<3000){lastAt=Date.now();return}
+ busy=true;last=code;const old=rows.find(r=>norm(r.code)==norm(code));
+ if(old){beep(300,3);if(!await ask(L('ĐƠN BỊ TRÙNG','DUPLICATE ORDER'),`${code} (${old.time}, ${old.emp})`,L('Vẫn lưu','Save anyway'),L('Bỏ qua','Skip'))){busy=false;lastAt=Date.now();return}}else beep(1200,1);
+ let dev=load('dev','');if(!dev)save('dev',dev=Math.random().toString(36).slice(2,10).toUpperCase());
+ rows.push({id:Date.now()+dev,code,dev,time:new Date().toLocaleString('vi-VN'),type:$('custom').value.trim()||$('type').value,emp:$('emp').value.trim(),dup:!!old});
+ save('rows',rows);draw();busy=false;lastAt=Date.now();sync()}
+async function api(body){const u=$('url').value.trim();if(!u)throw Error(L('Chưa nhập link Sheet','No Sheet URL'));const j=await(await fetch(u,{method:'POST',body:JSON.stringify(body),signal:AbortSignal.timeout(30000)})).json();if(!j.ok)throw Error(j.error);if(body.action!='scan'&&j.v!=2)throw Error(L('Hãy triển khai phiên bản mới của Code.gs','Deploy the new Code.gs version'));return j}
+let syncing;async function sync(){if(syncing||!$('url').value)return;syncing=true;try{let r;while(r=rows.find(x=>!x.sent)){const j=await api({action:'scan',row:r});r.sent=true;if(j.dup&&!r.dup){r.dup=true;beep(300,3);alert(L('Đơn đã có trên Sheet: ','Already on Sheet: ')+r.code)}save('rows',rows);draw()}msg(L('Đã gửi lên Sheet','Sent to Sheet'))}catch(e){msg(L('Chưa gửi được: ','Not sent: ')+e.message)}syncing=false}
+$('scan').onclick=async()=>{try{if(cam){await cam.stop();cam.clear();cam=null;return}cam=new Html5Qrcode('reader');await cam.start({facingMode:'environment'},{fps:10},add)}catch(e){cam=null;msg(L('Không mở được camera (cần HTTPS và quyền camera)','Cannot open camera (needs HTTPS and permission)'))}};
+$('manual').onkeydown=e=>{if(e.key=='Enter'){add(e.target.value);e.target.value=''}};
+$('send').onclick=sync;
+$('clr').onclick=async()=>{if(await ask(L('Xóa lịch sử?','Clear history?'),L('Dữ liệu trên máy sẽ mất','Local data will be lost'),L('Xóa','Delete'),L('Hủy','Cancel'))){rows=[];save('rows',rows);draw()}};
+function book(data,name,sheet,type='xlsx'){const ws=XLSX.utils.aoa_to_sheet(data.map(r=>r.v));ws['!cols']=data[0].v.map(()=>({wch:24}));data.forEach((r,i)=>r.red&&r.v.forEach((_,c)=>{const x=ws[XLSX.utils.encode_cell({r:i,c})];if(x)x.s={fill:{fgColor:{rgb:'FF9999'}}}}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,sheet);XLSX.writeFile(wb,name+'.'+type,{bookType:type})}
+$('xls').onclick=()=>book([{v:L(['Mã đơn','Thiết bị','Ngày giờ','Loại đơn','Nhân viên','Trùng'],['Code','Device','Time','Type','Employee','Duplicate'])},...rows.map(r=>({v:[r.code,r.dev,r.time,r.type,r.emp,r.dup?L('TRÙNG','DUPLICATE'):''],red:r.dup}))],'don-hang','DonHang');
+/* Tra cứu kệ: dữ liệu riêng trong IndexedDB */
+const db=new Promise(r=>{const o=indexedDB.open('vitrike',1);o.onupgradeneeded=()=>o.result.createObjectStore('k');o.onsuccess=()=>r(o.result)});
+const persist=async()=>(await db).transaction('k','readwrite').objectStore('k').put(items,'all');
+db.then(d=>{const g=d.transaction('k').objectStore('k').get('all');g.onsuccess=()=>items=g.result||[]});
+const flat=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const SAY={'đê':'D','dê':'D','lờ':'L','eo':'L','nờ':'N','en':'N','xê':'C','bê':'B','giê':'G','pê':'P','không':'0','một':'1','hai':'2','ba':'3','bốn':'4','năm':'5','sáu':'6','bảy':'7','tám':'8','chín':'9'};
+function find(q){const f=flat(q);if(!f)return[];const re=new RegExp(f.match(/\d+|[A-Z]/g).join('.{0,2}'));return items.map(x=>{const c=flat(x.ma),n=flat(x.ten);return[x,c==f?0:c.includes(f)?1:n.includes(f)?2:re.test(c)?3:9]}).filter(a=>a[1]<9).sort((a,b)=>a[1]-b[1]).slice(0,20).map(a=>a[0])}
+let hits=[];function search(){hits=find($('q').value);$('list').innerHTML=hits.map((x,i)=>`<div class="it" data-i="${i}"><b>${esc(x.ma)}</b> ${esc(x.ten)} | Kệ ${esc(x.ke)}</div>`).join('')||($('q').value?L('Không tìm thấy','Not found'):'');$('card').innerHTML='';cur=null;if(hits.length==1)show(hits[0],false)}
+function speak(){if(!cur||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(`Kệ ${cur.ke}, ${cur.ten}, mã ${cur.ma}`);u.lang='vi-VN';speechSynthesis.speak(u)}
+let ready;function show(x,say){cur=x;ready=png(x);ready.catch(()=>{});$('card').innerHTML=`<div class="it"><div class="ke">KỆ ${esc(x.ke)}</div><b>${esc(x.ma)}</b><br>${esc(x.ten)}${x.anh?`<img src="${esc(x.anh)}" onerror="this.replaceWith('${L('Ảnh lỗi','Image error')}')">`:`<p>${L('Chưa có ảnh','No image')}</p>`}<div class="r">${[['say','Đọc lại','Read again'],['share','Chia sẻ','Share'],['dl','Tải ảnh','Download'],['copy','Copy ảnh','Copy image'],['ed','Sửa','Edit'],['del','Xóa','Delete']].map(b=>`<button data-a="${b[0]}">${L(b[1],b[2])}</button>`).join('')}</div></div>`;if(say&&$('tts').checked)speak()}
+async function png(x){const c=document.createElement('canvas');c.width=800;c.height=1000;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,800,1000);
+ const im=await new Promise(r=>{if(!x.anh)return r();const i=new Image();i.crossOrigin='anonymous';i.onload=()=>r(i);i.onerror=()=>r();i.src=x.anh});
+ if(im){const k=Math.min(760/im.width,640/im.height);g.drawImage(im,400-im.width*k/2,340-im.height*k/2,im.width*k,im.height*k)}
+ g.fillStyle='#e8500e';g.fillRect(20,680,760,180);g.textAlign='center';g.fillStyle='#fff';g.font='900 120px sans-serif';g.fillText('KỆ '+x.ke,400,812,720);g.fillStyle='#000';g.font='bold 44px sans-serif';g.fillText(x.ma,400,920,760);g.fillText(x.ten,400,975,760);return new Promise(r=>c.toBlob(r,'image/png'))}
+function down(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click()}
+$('card').onclick=async e=>{const a=e.target.dataset.a,x=cur;if(!a)return;if(a=='say')return speak();if(a=='ed')return form(x);
+ if(a=='del'){if(await ask(L('Xóa sản phẩm?','Delete item?'),x.ma,L('Xóa','Delete'),L('Hủy','Cancel'))){try{if($('url').value.trim())await api({action:'del',ma:x.ma});items=items.filter(i=>i!=x);persist();search()}catch(e){alert(L('Chưa xóa được: ','Not deleted: ')+e.message)}}return}
+ const name=`Ke-${x.ke}_${x.ma}.png`.replace(/[\\/:*?"<>|\s]+/g,'-');
+ let b;try{b=await ready}catch{return alert(L('Không tạo được ảnh','Cannot create image'))}
+ if(a=='copy'){try{await navigator.clipboard.write([new ClipboardItem({'image/png':b})]);alert(L('Đã copy ảnh','Image copied'))}catch{down(b,name);alert(L('Trình duyệt chặn copy, đã tải ảnh .png','Copy blocked, downloaded .png'))}return}
+ if(a=='share'){const file=new File([b],name,{type:'image/png'});if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});return}catch{}}}down(b,name)};
+$('list').onclick=e=>{const d=e.target.closest('[data-i]');if(d){show(hits[d.dataset.i],true);scrollTo(0,0)}};
+$('q').oninput=search;$('q').onkeydown=e=>{if(e.key=='Enter'&&hits[0])show(hits[0],true)};$('qx').onclick=()=>{$('q').value='';search();$('q').focus()};$('stop').onclick=()=>window.speechSynthesis?.cancel();
+$('mic').onclick=()=>{const R=window.SpeechRecognition||window.webkitSpeechRecognition,no=()=>alert(L('Máy không hỗ trợ hoặc chưa cấp quyền micro','Voice not supported or microphone blocked'));if(!R)return no();window.speechSynthesis?.cancel();const r=new R();r.lang='vi-VN';r.onerror=no;r.onresult=e=>{$('q').value=e.results[0][0].transcript.toLowerCase().split(/\s+/).map(w=>SAY[w]??w).join(' ');search();if(hits[0])show(hits[0],true)};try{r.start()}catch{no()}};
+function form(x){edit=x;['ma','ten','ke','anh'].forEach((k,i)=>$('f'+i).value=x?.[k]||'');$('pic').value='';note('');$('form').hidden=false;$('form').scrollIntoView()}
+$('add').onclick=()=>form();$('no').onclick=()=>$('form').hidden=true;
+function upsert(o){const i=items.findIndex(v=>norm(v.ma)==norm(o.ma));if(i<0)items.push(o);else items[i]={...o,anh:o.anh||items[i].anh}}
+const isData=x=>x.anh?.startsWith('data:'), sheet=()=>$('url').value.trim(), note=t=>$('fst').textContent=t;
+async function upload(x){const r=await api({action:'uploadImage',ma:x.ma,data:x.anh});x.anh=r.url}
+async function push(x){if(isData(x))await upload(x);await api({action:'save',row:[x.ma,x.ten,x.ke,x.anh||''],old:x.old||''});x.pending=false;x.s=1;delete x.old}
+async function saveForm(){const [ma,ten,ke,anh]=[0,1,2,3].map(i=>$('f'+i).value.trim());if(!ma||!ke){alert(L('Cần Mã SP và Vị trí kệ','Code and shelf required'));return}
+ const x={ma,ten,ke,anh,pending:true};if(edit){if(norm(edit.ma)!=norm(ma))x.old=edit.old||edit.ma;else if(edit.old)x.old=edit.old;items=items.filter(i=>i!=edit)}
+ upsert(x);const it=items.find(i=>norm(i.ma)==norm(ma));edit=it;await persist();
+ try{if(!sheet())throw Error(L('chưa có link Sheet','no Sheet URL'));await push(it);$('f3').value=it.anh;note(L('Đã lưu lên Google Sheet','Saved to Google Sheet'))}
+ catch(e){note(L('Đã lưu tạm trên máy, chưa lên Sheet: ','Saved on this device only: ')+e.message)}
+ await persist();return it}
+const lock=v=>$('ok').disabled=$('pic').disabled=v;
+$('ok').onclick=async()=>{lock(true);const x=await saveForm();lock(false);if(x){$('form').hidden=true;$('q').value=x.ma;search();if(x.pending)alert($('fst').textContent)}};
+$('pic').onchange=async e=>{const f=e.target.files[0];if(!f)return;lock(true);try{const b=await createImageBitmap(f),k=Math.min(1,800/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(b,0,0,c.width,c.height);
+ const x={ma:$('f0').value.trim(),anh:c.toDataURL('image/jpeg',.8)};$('f3').value=x.anh;
+ if(!x.ma)note(L('Nhập Mã SP rồi bấm Lưu để tải ảnh lên','Enter the code, then Save to upload'));
+ else if(!sheet())note(L('Chưa có link Google Sheet (dán ở tab Quét đơn). Ảnh chỉ lưu trên máy này.','No Sheet URL (set it on the Scan tab). Image stays on this device.'));
+ else{note(L('Đang tải ảnh lên Drive...','Uploading...'));await upload(x);$('f3').value=x.anh;if($('f2').value.trim())await saveForm();else note(L('Đã tải ảnh, nhập Vị trí kệ rồi bấm Lưu','Uploaded, enter shelf then Save'))}}
+ catch(err){note(L('Lỗi ảnh, bấm Lưu để giữ tạm và thử lại sau: ','Image error, Save to keep it and retry later: ')+err.message)}lock(false)};
+let pulling;async function refresh(loud){if(pulling||!sheet())return;pulling=true;try{
+ for(const x of items.filter(i=>i.pending)){try{await push(x)}catch{}}
+ const data=(await api({action:'get'})).data, mine=new Map(items.map(i=>[norm(i.ma),i])), next=new Map();
+ for(const r of data){const [ma,ten,ke,anh]=HEAD.map(h=>String(r[h]??'').trim());if(!ma)continue;const o=mine.get(norm(ma));next.set(norm(ma),{ma,ten,ke,anh:anh||(o&&isData(o)?o.anh:''),s:1})}
+ for(const [k,i] of mine){if(i.pending){next.delete(norm(i.old));next.set(k,i)}else if(!i.s&&!next.has(k))next.set(k,i)}
+ items=[...next.values()];await persist();if($('form').hidden)search();if(loud)alert(L('Đã đồng bộ: ','Synced: ')+items.length)
+}catch(e){if(loud)alert(e.message)}pulling=false}
+const HEAD=['Mã SP','Tên SP viết tắt','Vị trí kệ','Link ảnh'];
+const table=()=>[{v:HEAD},...items.map(x=>({v:[x.ma,x.ten,x.ke,x.anh?.startsWith('data:')?'':x.anh]}))];
+$('exp').onclick=()=>book(table(),'ViTriKe','ViTriKe');$('csv').onclick=()=>book(table(),'ViTriKe','ViTriKe','csv');
+async function pushAll(){for(const x of items.filter(i=>isData(i)||i.old))await push(x);await api({action:'put',data:items.map(x=>[x.ma,x.ten,x.ke,x.anh||''])});items.forEach(x=>{x.s=1;x.pending=false});await persist()}
+async function take(data){let n=0;for(const r of data){const [ma,ten,ke,anh]=HEAD.map(h=>String(r[h]??'').trim());if(ma){upsert({ma,ten,ke,anh,pending:true});n++}}await persist();search();if(sheet())try{await pushAll()}catch(e){alert(e.message)}alert(L('Đã nạp ','Imported ')+n)}
+$('imp').onclick=()=>$('file').click();$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;const wb=/csv$/i.test(f.name)?XLSX.read(await f.text(),{type:'string',raw:true}):XLSX.read(await f.arrayBuffer());await take(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{raw:false}));e.target.value=''};
+$('up').onclick=async()=>{if(await ask(L('Đẩy lên tab ViTriKe?','Push to ViTriKe tab?'),items.length+' SP',L('Đẩy','Push'),L('Hủy','Cancel')))try{await pushAll();alert('OK')}catch(e){alert(e.message)}};
+$('down').onclick=()=>sheet()?refresh(true):alert(L('Chưa nhập link Sheet','No Sheet URL'));
+const tab=n=>{$('s1').hidden=n!=1;$('s2').hidden=n!=2;if(n==2){if(cam)$('scan').click();refresh()}};$('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);
+setLang();sync();addEventListener('online',()=>{sync();refresh()});navigator.serviceWorker?.register('sw.js');
+</script></body></html>
