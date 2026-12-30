@@ -71,7 +71,8 @@ db.then(d=>{const g=d.transaction('k').objectStore('k').get('all');g.onsuccess=(
 const flat=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toUpperCase().replace(/[^A-Z0-9]/g,'');
 const SAY={'đê':'D','dê':'D','lờ':'L','eo':'L','nờ':'N','en':'N','xê':'C','bê':'B','giê':'G','pê':'P','không':'0','một':'1','hai':'2','ba':'3','bốn':'4','năm':'5','sáu':'6','bảy':'7','tám':'8','chín':'9'};
 function find(q){const f=flat(q);if(!f)return[];const re=new RegExp(f.match(/\d+|[A-Z]/g).join('.{0,2}'));return items.map(x=>{const c=flat(x.ma),n=flat(x.ten);return[x,c==f?0:c.includes(f)?1:n.includes(f)?2:re.test(c)?3:9]}).filter(a=>a[1]<9).sort((a,b)=>a[1]-b[1]).slice(0,20).map(a=>a[0])}
-let hits=[];function search(){hits=find($('q').value);$('list').innerHTML=hits.map((x,i)=>`<div class="it" data-i="${i}"><b>${esc(x.ma)}</b> ${esc(x.ten)} | Kệ ${esc(x.ke)}</div>`).join('')||($('q').value?L('Không tìm thấy','Not found'):'');$('card').innerHTML='';cur=null;if(hits.length==1)show(hits[0],false)}
+const spoken=q=>q.toLowerCase().split(/\s+/).map(w=>SAY[w.replace(/[.,]/g,'')]??w).join(' ');
+let hits=[];function search(){const q=$('q').value;hits=find(q);if(!hits.length)hits=find(spoken(q));$('list').innerHTML=hits.map((x,i)=>`<div class="it" data-i="${i}"><b>${esc(x.ma)}</b> ${esc(x.ten)} | Kệ ${esc(x.ke)}</div>`).join('')||($('q').value?L('Không tìm thấy','Not found'):'');$('card').innerHTML='';cur=null;if(hits.length==1)show(hits[0],false)}
 function speak(){if(!cur||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(`Kệ ${cur.ke}, ${cur.ten}, mã ${cur.ma}`);u.lang='vi-VN';speechSynthesis.speak(u)}
 let ready;function show(x,say){cur=x;ready=png(x);ready.catch(()=>{});$('card').innerHTML=`<div class="it"><div class="ke">KỆ ${esc(x.ke)}</div><b>${esc(x.ma)}</b><br>${esc(x.ten)}${x.anh?`<img src="${esc(x.anh)}" onerror="this.replaceWith('${L('Ảnh lỗi','Image error')}')">`:`<p>${L('Chưa có ảnh','No image')}</p>`}<div class="r">${[['say','Đọc lại','Read again'],['share','Chia sẻ','Share'],['dl','Tải ảnh','Download'],['copy','Copy ảnh','Copy image'],['ed','Sửa','Edit'],['del','Xóa','Delete']].map(b=>`<button data-a="${b[0]}">${L(b[1],b[2])}</button>`).join('')}</div></div>`;if(say&&$('tts').checked)speak()}
 async function png(x){const c=document.createElement('canvas');c.width=800;c.height=1000;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,800,1000);
@@ -87,7 +88,16 @@ $('card').onclick=async e=>{const a=e.target.dataset.a,x=cur;if(!a)return;if(a==
  if(a=='share'){const file=new File([b],name,{type:'image/png'});if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});return}catch{}}}down(b,name)};
 $('list').onclick=e=>{const d=e.target.closest('[data-i]');if(d){show(hits[d.dataset.i],true);scrollTo(0,0)}};
 $('q').oninput=search;$('q').onkeydown=e=>{if(e.key=='Enter'&&hits[0])show(hits[0],true)};$('qx').onclick=()=>{$('q').value='';search();$('q').focus()};$('stop').onclick=()=>window.speechSynthesis?.cancel();
-$('mic').onclick=()=>{const R=window.SpeechRecognition||window.webkitSpeechRecognition,no=()=>alert(L('Máy không hỗ trợ hoặc chưa cấp quyền micro','Voice not supported or microphone blocked'));if(!R)return no();window.speechSynthesis?.cancel();const r=new R();r.lang='vi-VN';r.onerror=no;r.onresult=e=>{$('q').value=e.results[0][0].transcript.toLowerCase().split(/\s+/).map(w=>SAY[w]??w).join(' ');search();if(hits[0])show(hits[0],true)};try{r.start()}catch{no()}};
+let rec;const micLabel=t=>$('mic').textContent=t||L('Thu âm giọng nói','Voice search');
+function keyboardMic(code){$('q').value='';search();$('q').focus();
+ const why={'not-allowed':L('Chrome đang chặn micro','Microphone blocked'),'service-not-allowed':L('Dịch vụ nhận giọng nói của máy đang tắt hoặc bị chặn','Speech service is off or blocked'),'language-not-supported':L('Máy chưa có gói tiếng Việt','Vietnamese not available'),'network':L('Lỗi mạng khi nhận giọng nói','Network error'),'audio-capture':L('Không lấy được âm thanh, có thể app khác đang dùng micro','No audio, another app may be using the mic')}[code]||L('Máy không nhận giọng nói qua web','Web speech not available');
+ $('list').innerHTML=`<div class="it dup">${esc(why)} (${esc(code)}).<br><b>${L('Cách dùng ngay: chạm ô tìm kiếm rồi bấm nút micro trên bàn phím và đọc mã.','Use now: tap the search box, then the mic key on your keyboard.')}</b></div>`}
+$('mic').onclick=()=>{const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return keyboardMic('unsupported');if(rec){rec.abort();return}
+ window.speechSynthesis?.cancel();const r=new R();r.lang='vi-VN';
+ r.onerror=e=>{if(e.error=='no-speech')$('list').textContent=L('Chưa nghe thấy, bấm và đọc lại','Heard nothing, try again');else if(e.error!='aborted')keyboardMic(e.error)};
+ r.onend=()=>{rec=null;micLabel()};
+ r.onresult=e=>{$('q').value=e.results[0][0].transcript;search();if(hits[0])show(hits[0],true)};
+ try{r.start();rec=r;micLabel(L('Đang nghe... (bấm để dừng)','Listening... (tap to stop)'))}catch(e){keyboardMic(e.name)}};
 function form(x){edit=x;['ma','ten','ke','anh'].forEach((k,i)=>$('f'+i).value=x?.[k]||'');$('pic').value='';note('');$('form').hidden=false;$('form').scrollIntoView()}
 $('add').onclick=()=>form();$('no').onclick=()=>$('form').hidden=true;
 function upsert(o){const i=items.findIndex(v=>norm(v.ma)==norm(o.ma));if(i<0)items.push(o);else items[i]={...o,anh:o.anh||items[i].anh}}
