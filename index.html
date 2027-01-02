@@ -78,7 +78,14 @@ function draw(){$('hist').innerHTML=rows.slice(-50).reverse().map(r=>`<div class
 // Chuẩn hóa: chỉ bỏ ký tự điều khiển/ẩn và khoảng trắng 2 đầu, không đoán sửa ký tự
 const clean=c=>String(c??'').normalize('NFKC').replace(/[\p{Cc}\p{Cf}]/gu,'').trim().toUpperCase();
 const bad=c=>/HTTP|WWW\./.test(c)||/[^A-Z0-9.\-]/.test(c)||c.length<6||c.length>40;
-const KNOWN=[/^SPXVN\d{10,12}[A-Z]?$/,/^VN\d{9,13}[A-Z]?$/,/^\d{9,18}$/,/^(VTP|VT)\d{8,}[A-Z]{0,2}$/,/^(?=.*\d)G[A-Z0-9]{7,11}$/,/^S\d+\.([A-Z0-9-]+\.)*\d{5,}$/,/^GHTK[A-Z0-9.]{6,}$/,/^(LEX|LZD|LMP|VNLZ|TT|JT|BEST)(?=.*\d{6})[A-Z0-9-]{6,}$/];
+const KNOWN=[
+ /^SPXVN\d{10,12}[A-Z]?$/, /^VN\d{9,13}[A-Z]?$/, // Shopee / SPX
+ /^SHOPEEVTPVN\d{10,15}$/, /^VTPVN\d{9,15}$/, /^(VTP|VT)\d{8,}[A-Z]{0,2}$/, // Viettel Post
+ /^TTVN\d{8,12}$/, // TikTok Shop
+ /^IN-\d-[A-Z0-9]{12,30}$/, // GrabExpress
+ /^[A-Z]{2}\d{9}VN$/, // VNPost
+ /^(?!SPX|SHOPEE|VTP|TTVN|VN)[A-Z0-9]{6,12}$/, // GHN, AhaMove, beDelivery: mã ngắn
+ /^\d{9,18}$/, /^S\d+\.([A-Z0-9-]+\.)*\d{5,}$/, /^GHTK[A-Z0-9.]{6,}$/, /^(LEX|LZD|LMP|VNLZ|TT|JT|BEST)(?=.*\d{6})[A-Z0-9-]{6,}$/];
 const fix=c=>{$('manual').value=c;$('manual').focus()};
 async function check(c){if(bad(c)){beep(250,3);if(!await ask(L('MÃ KHÔNG HỢP LỆ','INVALID CODE'),c,L('Quét lại','Rescan'),L('Sửa tay','Edit')))fix(c);return false}
  if(KNOWN.some(r=>r.test(c)))return true;beep(300,2);
@@ -90,7 +97,7 @@ async function add(code){code=clean(code);if(!code||busy)return;if(norm(code)==n
  let dev=load('dev','');if(!dev)save('dev',dev=Math.random().toString(36).slice(2,10).toUpperCase());
  rows.push({id:Date.now()+dev,code,dev,time:new Date().toLocaleString('vi-VN'),type:$('custom').value.trim()||$('type').value,emp:$('emp').value.trim(),dup:!!old});
  save('rows',rows);draw();busy=false;lastAt=Date.now();sync()}
-async function api(body){const u=$('url').value.trim();if(!u)throw Error(L('Chưa nhập link Sheet','No Sheet URL'));const j=await(await fetch(u,{method:'POST',body:JSON.stringify(body),signal:AbortSignal.timeout(30000)})).json();if(!j.ok)throw Error(j.error);if(body.action!='scan'&&!(j.v>=3))throw Error(L('Hãy triển khai phiên bản mới của Code.gs','Deploy the new Code.gs version'));return j}
+async function api(body){const u=$('url').value.trim();if(!u)throw Error(L('Chưa nhập link Sheet','No Sheet URL'));const j=await(await fetch(u,{method:'POST',body:JSON.stringify(body),signal:AbortSignal.timeout(30000)})).json();if(!j.ok)throw Error(j.error);if(body.action!='scan'&&!(j.v>=(body.action=='updateScan'?4:3)))throw Error(L('Hãy triển khai phiên bản mới của Code.gs','Deploy the new Code.gs version'));return j}
 let syncing;async function sync(){if(syncing||!$('url').value)return;syncing=true;try{let r;while(r=rows.find(x=>!x.sent)){const j=await api({action:'scan',row:r});r.sent=true;if(j.dup&&!r.dup){r.dup=true;beep(300,3);alert(L('Đơn đã có trên Sheet: ','Already on Sheet: ')+r.code)}save('rows',rows);draw()}msg(L('Đã gửi lên Sheet','Sent to Sheet'))}catch(e){msg(L('Chưa gửi được: ','Not sent: ')+e.message)}syncing=false}
 // Chỉ nhận mã khi đọc giống nhau 2 lần liên tiếp
 let cand='',candAt=0,pauseUntil=0,starting,torchOn;
@@ -196,7 +203,11 @@ function sdraw(){const t=$('sty').value;$('sty').innerHTML=`<option value="">${L
  $('slist').innerHTML=list.map(r=>`<div class="it ${r.dup?'dup':''}" data-id="${esc(r.id)}">${editing&&editing==r.id?`<input class="w ec" value="${esc(r.code)}"><input class="w et" value="${esc(r.type)}" list="types"><div class="r"><button data-a="ok">${L('Lưu','Save')}</button><button data-a="no">${L('Hủy','Cancel')}</button></div>`:`<label><input type="checkbox" ${picked.has(r.id)?'checked':''} ${r.id?'':'disabled'}> <b>${esc(r.code)}</b></label><br>${esc(r.time)} | ${esc(r.type)} | ${esc(r.emp)} ${r.dup?'| TRÙNG':''}<br>${r.id?`<button data-a="ed">${L('Sửa','Edit')}</button>`:''}`}</div>`).join('')+`<datalist id="types">${TYPES.map(x=>`<option value="${x[0]}">`).join('')}</datalist>`}
 const sst=s=>$('sst').textContent=s;
 async function run(fn){if(working)return;working=true;sst(L('Đang xử lý...','Working...'));try{await fn();sst('')}catch(e){sst(L('Lỗi: ','Error: ')+e.message)}working=false}
-async function fetchScans(){scans=(await api({action:'getScans'})).data;save('scans',scans);sdraw()}
+async function fetchScans(){scans=(await api({action:'getScans'})).data;save('scans',scans);
+ // đồng bộ mã, loại đơn, cờ TRÙNG sang lịch sử trên máy (theo ID)
+ const byId=new Map(scans.filter(r=>r.id).map(r=>[r.id,r]));
+ for(const r of rows){const s=r.sent&&byId.get(r.id);if(s){r.code=s.code;r.type=s.type;r.dup=s.dup}}
+ save('rows',rows);draw();sdraw()}
 $('sl').onclick=()=>run(fetchScans);
 for(const k of ['sq','sty','sd','sdup'])$(k).oninput=()=>{editing='';sdraw()};
 $('sall').onclick=()=>{shown().forEach(r=>r.id&&picked.add(r.id));sdraw()};$('snone').onclick=()=>{picked.clear();sdraw()};
@@ -205,7 +216,7 @@ $('slist').onclick=e=>{const a=e.target.dataset.a;if(!a)return;const box=e.targe
  if(a!='ok'){editing=a=='ed'?id:'';return sdraw()}
  const code=clean(box.querySelector('.ec').value),type=box.querySelector('.et').value.trim();
  if(bad(code)||!type)return alert(L('Mã hoặc loại đơn không hợp lệ','Invalid code or type'));
- run(async()=>{await api({action:'updateScan',id,code,type});editing='';await fetchScans()})};
+ run(async()=>{const j=await api({action:'updateScan',id,code,type});editing='';await fetchScans();if(j.dup){beep(300,3);alert(L('Mã này TRÙNG với đơn khác trên Sheet: ','Duplicate of another order on Sheet: ')+code)}})};
 $('scopy').onclick=async()=>{const list=shown(),sel=list.filter(r=>picked.has(r.id)),codes=[...new Set((sel.length?sel:list).map(r=>r.code))];if(!codes.length)return;
  const text=($('sonly').checked?'':`Ngày ${new Date().toLocaleDateString('vi-VN',{day:'numeric',month:'numeric',year:'numeric'})} a nhận dc ${codes.length} đơn như sau\n`)+codes.join('\n');
  try{await navigator.clipboard.writeText(text)}catch{const t=document.createElement('textarea');t.value=text;document.body.append(t);t.select();const ok=document.execCommand('copy');t.remove();if(!ok)return alert(text)}sst(L('Đã copy ','Copied ')+codes.length)};
