@@ -29,6 +29,7 @@ nav button{flex:1;border:0;color:var(--mut)}nav button.on{background:var(--soft)
 <section id="s1">
 <div class="r"><select id="lang"><option value="vi">Tiếng Việt</option><option value="en">English</option></select><input id="emp" data-en="Employee name" placeholder="Tên nhân viên"></div>
 <div class="r"><select id="type"></select><input id="custom" data-en="Or type your own" placeholder="Hoặc tự điền loại"></div>
+<div class="r"><select id="mode"><option value="bar" data-en="1D barcode">Quét mã vạch ngang</option><option value="qr" data-en="QR code">Quét QR</option></select><button id="torch" hidden data-en="Flashlight">Đèn flash</button></div>
 <div id="reader"></div>
 <button class="go" id="scan" data-en="Scan">Quét mã</button>
 <input class="w" id="manual" data-en="Type code / hardware scanner, then Enter" placeholder="Gõ mã / máy quét rời rồi Enter">
@@ -46,7 +47,18 @@ nav button{flex:1;border:0;color:var(--mut)}nav button.on{background:var(--soft)
 <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
 <div id="form" class="it" hidden><input class="w" id="f0" placeholder="Mã SP"><input class="w" id="f1" placeholder="Tên SP viết tắt"><input class="w" id="f2" placeholder="Vị trí kệ (B2)"><input class="w" id="f3" placeholder="Link ảnh"><input class="w" type="file" id="pic" accept="image/*"><div id="fst"></div><div class="r"><button id="ok" data-en="Save">Lưu</button><button id="no" data-en="Cancel">Hủy</button></div></div>
 </section>
-<nav><button id="t1" data-en="Scan orders">Quét đơn</button><button id="t2" data-en="Shelf lookup">Tra cứu kệ</button></nav>
+<section id="s3" hidden>
+<button class="w" id="sl" data-en="↻ Load from Sheet">↻ Tải từ Sheet</button>
+<input class="w" id="sq" data-en="Tracking code or employee" placeholder="Mã vận đơn hoặc nhân viên">
+<div class="r"><select id="sty"></select><input type="date" id="sd"></div>
+<label><input type="checkbox" id="sdup"> <span data-en="Duplicates only">Chỉ hiện đơn TRÙNG</span></label>
+<div class="r"><button id="sall" data-en="Select all (filtered)">Chọn tất cả (đang lọc)</button><button id="snone" data-en="Deselect">Bỏ chọn</button></div>
+<div class="r"><button id="scopy" data-en="📋 Copy for shipper">📋 Copy gửi shipper</button><button id="sxls" data-en="Export Excel">Xuất Excel</button></div>
+<label><input type="checkbox" id="sonly"> <span data-en="Codes only">Chỉ copy mã</span></label>
+<button class="w" id="sdel" data-en="Delete selected on Sheet">Xóa đã chọn trên Sheet</button>
+<p><b id="sn"></b> <span id="sst"></span></p><div id="slist"></div>
+</section>
+<nav><button id="t1" data-en="Scan orders">Quét đơn</button><button id="t2" data-en="Shelf lookup">Tra cứu kệ</button><button id="t3" data-en="Sheet list">Danh sách Sheet</button></nav>
 <dialog id="dlg"><h2 id="dt"></h2><p id="dm"></p><div class="r"><button id="dy"></button><button id="dn"></button></div></dialog>
 <script>
 const $=id=>document.getElementById(id), load=(k,d)=>{try{return JSON.parse(localStorage[k])}catch{return d}}, save=(k,v)=>localStorage[k]=JSON.stringify(v);
@@ -56,22 +68,43 @@ const norm=c=>String(c??'').trim().toUpperCase();
 const L=(v,e)=>lang=='en'?e:v, msg=s=>{$('st').textContent=s};
 const TYPES=[['Đơn thường','Normal'],['Đơn hoàn','Returned'],['Đơn không thành công','Failed delivery'],['Đơn hủy ngang','Cancelled midway']];
 function setLang(){document.querySelectorAll('[data-en]').forEach(e=>{const p=e.placeholder!==undefined&&e.tagName=='INPUT';e.dataset.vi??=p?e.placeholder:e.textContent;e[p?'placeholder':'textContent']=L(e.dataset.vi,e.dataset.en)});
- const i=Math.max(0,$('type').selectedIndex);$('type').innerHTML=TYPES.map(t=>`<option value="${t[0]}">${L(...t)}</option>`).join('');$('type').selectedIndex=i;draw()}
+ const i=Math.max(0,$('type').selectedIndex);$('type').innerHTML=TYPES.map(t=>`<option value="${t[0]}">${L(...t)}</option>`).join('');$('type').selectedIndex=i;draw();if(typeof sdraw=='function'&&ready3)sdraw()}
 $('lang').value=lang;$('lang').onchange=e=>{save('lang',lang=e.target.value);setLang()};
 for(const k of ['emp','url','custom']){$(k).value=load(k,'');$(k).oninput=()=>save(k,$(k).value)}
 let ac;const unlock=()=>{ac??=new AudioContext();ac.resume()};document.addEventListener('click',unlock);
 function beep(f,n){unlock();for(let i=0;i<n;i++){const o=ac.createOscillator();o.type='square';o.frequency.value=f;o.connect(ac.destination);o.start(ac.currentTime+i*.25);o.stop(ac.currentTime+i*.25+.15)}navigator.vibrate?.(n>1?[200,100,200]:80)}
-function ask(title,text,yes,no){return new Promise(res=>{$('dt').textContent=title;$('dm').textContent=text;$('dy').textContent=yes;$('dn').textContent=no;const d=$('dlg');const end=v=>{d.close();res(v)};$('dy').onclick=()=>end(true);$('dn').onclick=()=>end(false);d.oncancel=()=>res(false);d.showModal()})}
+function ask(title,text,yes,no,onEsc=false){return new Promise(res=>{$('dt').textContent=title;$('dm').textContent=text;$('dy').textContent=yes;$('dn').textContent=no;const d=$('dlg');const end=v=>{d.close();res(v)};$('dy').onclick=()=>end(true);$('dn').onclick=()=>end(false);d.oncancel=()=>res(onEsc);d.showModal()})}
 function draw(){$('hist').innerHTML=rows.slice(-50).reverse().map(r=>`<div class="it ${r.dup?'dup':''}"><b>${esc(r.code)}</b><br>${esc(r.time)} | ${esc(r.type)} | ${esc(r.emp)} ${r.dup?L('| TRÙNG','| DUPLICATE'):''} ${r.sent?'✓':''}</div>`).join('')}
-async function add(code){code=code.trim();if(!code||busy)return;if(norm(code)==norm(last)&&Date.now()-lastAt<3000){lastAt=Date.now();return}
- busy=true;last=code;const old=rows.find(r=>norm(r.code)==norm(code));
+// Chuẩn hóa: chỉ bỏ ký tự điều khiển/ẩn và khoảng trắng 2 đầu, không đoán sửa ký tự
+const clean=c=>String(c??'').normalize('NFKC').replace(/[\p{Cc}\p{Cf}]/gu,'').trim().toUpperCase();
+const bad=c=>/HTTP|WWW\./.test(c)||/[^A-Z0-9.\-]/.test(c)||c.length<6||c.length>40;
+const KNOWN=[/^SPXVN\d{10,12}[A-Z]?$/,/^VN\d{9,13}[A-Z]?$/,/^\d{9,18}$/,/^(VTP|VT)\d{8,}[A-Z]{0,2}$/,/^(?=.*\d)G[A-Z0-9]{7,11}$/,/^S\d+\.([A-Z0-9-]+\.)*\d{5,}$/,/^GHTK[A-Z0-9.]{6,}$/,/^(LEX|LZD|LMP|VNLZ|TT|JT|BEST)(?=.*\d{6})[A-Z0-9-]{6,}$/];
+const fix=c=>{$('manual').value=c;$('manual').focus()};
+async function check(c){if(bad(c)){beep(250,3);if(!await ask(L('MÃ KHÔNG HỢP LỆ','INVALID CODE'),c,L('Quét lại','Rescan'),L('Sửa tay','Edit')))fix(c);return false}
+ if(KNOWN.some(r=>r.test(c)))return true;beep(300,2);
+ if(!await ask(L('MÃ LẠ, kiểm tra lại với tem','UNUSUAL CODE, check the label'),c,L('Quét lại','Rescan'),L('Đúng, vẫn lưu','Correct, save'),true))return true;
+ if(!await ask(L('Không lưu mã này','Code not saved'),c,L('Quét lại','Rescan'),L('Sửa tay','Edit'),true))fix(c);return false}
+async function add(code){code=clean(code);if(!code||busy)return;if(norm(code)==norm(last)&&Date.now()-lastAt<3000){lastAt=Date.now();return}
+ busy=true;last=code;if(!await check(code)){busy=false;last='';pauseUntil=Date.now()+1500;return}const old=rows.find(r=>norm(r.code)==norm(code));
  if(old){beep(300,3);if(!await ask(L('ĐƠN BỊ TRÙNG','DUPLICATE ORDER'),`${code} (${old.time}, ${old.emp})`,L('Vẫn lưu','Save anyway'),L('Bỏ qua','Skip'))){busy=false;lastAt=Date.now();return}}else beep(1200,1);
  let dev=load('dev','');if(!dev)save('dev',dev=Math.random().toString(36).slice(2,10).toUpperCase());
  rows.push({id:Date.now()+dev,code,dev,time:new Date().toLocaleString('vi-VN'),type:$('custom').value.trim()||$('type').value,emp:$('emp').value.trim(),dup:!!old});
  save('rows',rows);draw();busy=false;lastAt=Date.now();sync()}
-async function api(body){const u=$('url').value.trim();if(!u)throw Error(L('Chưa nhập link Sheet','No Sheet URL'));const j=await(await fetch(u,{method:'POST',body:JSON.stringify(body),signal:AbortSignal.timeout(30000)})).json();if(!j.ok)throw Error(j.error);if(body.action!='scan'&&j.v!=2)throw Error(L('Hãy triển khai phiên bản mới của Code.gs','Deploy the new Code.gs version'));return j}
+async function api(body){const u=$('url').value.trim();if(!u)throw Error(L('Chưa nhập link Sheet','No Sheet URL'));const j=await(await fetch(u,{method:'POST',body:JSON.stringify(body),signal:AbortSignal.timeout(30000)})).json();if(!j.ok)throw Error(j.error);if(body.action!='scan'&&!(j.v>=3))throw Error(L('Hãy triển khai phiên bản mới của Code.gs','Deploy the new Code.gs version'));return j}
 let syncing;async function sync(){if(syncing||!$('url').value)return;syncing=true;try{let r;while(r=rows.find(x=>!x.sent)){const j=await api({action:'scan',row:r});r.sent=true;if(j.dup&&!r.dup){r.dup=true;beep(300,3);alert(L('Đơn đã có trên Sheet: ','Already on Sheet: ')+r.code)}save('rows',rows);draw()}msg(L('Đã gửi lên Sheet','Sent to Sheet'))}catch(e){msg(L('Chưa gửi được: ','Not sent: ')+e.message)}syncing=false}
-$('scan').onclick=async()=>{try{if(cam){await cam.stop();cam.clear();cam=null;return}cam=new Html5Qrcode('reader');await cam.start({facingMode:'environment'},{fps:10},add)}catch(e){cam=null;msg(L('Không mở được camera (cần HTTPS và quyền camera)','Cannot open camera (needs HTTPS and permission)'))}};
+// Chỉ nhận mã khi đọc giống nhau 2 lần liên tiếp
+let cand='',candAt=0,pauseUntil=0,starting,torchOn;
+function seen(t){const c=clean(t),now=Date.now();if(busy||now<pauseUntil||document.activeElement==$('manual'))return;
+ if(c==cand&&now-candAt<1200){if(now-candAt<60)return;cand='';add(c)}else{cand=c;candAt=now}}
+async function stopCam(){if(!cam)return;const c=cam;cam=null;$('torch').hidden=true;torchOn=false;try{await c.stop();c.clear()}catch{}}
+async function startCam(){if(starting)return;starting=true;const bar=$('mode').value=='bar',F=Html5QrcodeSupportedFormats;
+ try{cam=new Html5Qrcode('reader',{formatsToSupport:bar?[F.CODE_128,F.CODE_39,F.EAN_13]:[F.QR_CODE,F.DATA_MATRIX],experimentalFeatures:{useBarCodeDetectorIfSupported:true},verbose:false});cand='';
+ await cam.start({facingMode:'environment'},{fps:15,videoConstraints:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}},qrbox:(w,h)=>bar?{width:Math.floor(w*.92),height:Math.max(60,Math.floor(Math.min(h*.5,w*.3)))}:{width:Math.floor(Math.min(w,h)*.7),height:Math.floor(Math.min(w,h)*.7)}},seen);
+ try{$('torch').hidden=!cam.getRunningTrackCameraCapabilities().torchFeature().isSupported()}catch{}}
+ catch(e){cam=null;msg(L('Không mở được camera (cần HTTPS và quyền camera)','Cannot open camera (needs HTTPS and permission)'))}starting=false}
+$('scan').onclick=()=>starting?0:cam?stopCam():startCam();
+$('mode').value=load('mode','bar');$('mode').onchange=async()=>{save('mode',$('mode').value);if(cam){await stopCam();startCam()}};
+$('torch').onclick=async()=>{try{await cam.getRunningTrackCameraCapabilities().torchFeature().apply(!torchOn);torchOn=!torchOn}catch{msg(L('Không bật được đèn','Flashlight failed'))}};
 $('manual').onkeydown=e=>{if(e.key=='Enter'){add(e.target.value);e.target.value=''}};
 $('send').onclick=sync;
 $('clr').onclick=async()=>{if(await ask(L('Xóa lịch sử?','Clear history?'),L('Dữ liệu trên máy sẽ mất','Local data will be lost'),L('Xóa','Delete'),L('Hủy','Cancel'))){rows=[];save('rows',rows);draw()}};
@@ -153,6 +186,33 @@ async function take(data){let n=0;for(const r of data){const [ma,ten,ke,anh]=HEA
 $('imp').onclick=()=>$('file').click();$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;const wb=/csv$/i.test(f.name)?XLSX.read(await f.text(),{type:'string',raw:true}):XLSX.read(await f.arrayBuffer());await take(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{raw:false}));e.target.value=''};
 $('up').onclick=async()=>{if(await ask(L('Đẩy lên tab ViTriKe?','Push to ViTriKe tab?'),items.length+' SP',L('Đẩy','Push'),L('Hủy','Cancel')))try{await pushAll();alert('OK')}catch(e){alert(e.message)}};
 $('down').onclick=()=>sheet()?refresh(true):alert(L('Chưa nhập link Sheet','No Sheet URL'));
-const tab=n=>{$('t1').className=n==1?'on':'';$('t2').className=n==2?'on':'';$('s1').hidden=n!=1;$('s2').hidden=n!=2;if(n==2){if(cam)$('scan').click();refresh()}};$('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);
+/* Danh sách Sheet */
+var ready3=false;let scans=load('scans',[]),picked=new Set(),editing='',working;
+const day=t=>{const m=String(t).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);return m?`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`:''};
+function shown(){const q=$('sq').value.trim().toLowerCase(),t=$('sty').value,d=$('sd').value;return scans.filter(r=>(!q||(r.code+' '+r.emp).toLowerCase().includes(q))&&(!t||r.type==t)&&(!d||day(r.time)==d)&&(!$('sdup').checked||r.dup)).reverse()}
+function sdraw(){const t=$('sty').value;$('sty').innerHTML=`<option value="">${L('Mọi loại đơn','All types')}</option>`+[...new Set(scans.map(r=>r.type))].filter(Boolean).map(v=>`<option>${esc(v)}</option>`).join('');$('sty').value=t;
+ const list=shown(),vis=new Set(list.map(r=>r.id));picked=new Set([...picked].filter(i=>vis.has(i)));
+ $('sn').textContent=L(`Đang lọc: ${list.length} đơn, đã chọn: ${picked.size}`,`Filtered: ${list.length}, selected: ${picked.size}`);
+ $('slist').innerHTML=list.map(r=>`<div class="it ${r.dup?'dup':''}" data-id="${esc(r.id)}">${editing&&editing==r.id?`<input class="w ec" value="${esc(r.code)}"><input class="w et" value="${esc(r.type)}" list="types"><div class="r"><button data-a="ok">${L('Lưu','Save')}</button><button data-a="no">${L('Hủy','Cancel')}</button></div>`:`<label><input type="checkbox" ${picked.has(r.id)?'checked':''} ${r.id?'':'disabled'}> <b>${esc(r.code)}</b></label><br>${esc(r.time)} | ${esc(r.type)} | ${esc(r.emp)} ${r.dup?'| TRÙNG':''}<br>${r.id?`<button data-a="ed">${L('Sửa','Edit')}</button>`:''}`}</div>`).join('')+`<datalist id="types">${TYPES.map(x=>`<option value="${x[0]}">`).join('')}</datalist>`}
+const sst=s=>$('sst').textContent=s;
+async function run(fn){if(working)return;working=true;sst(L('Đang xử lý...','Working...'));try{await fn();sst('')}catch(e){sst(L('Lỗi: ','Error: ')+e.message)}working=false}
+async function fetchScans(){scans=(await api({action:'getScans'})).data;save('scans',scans);sdraw()}
+$('sl').onclick=()=>run(fetchScans);
+for(const k of ['sq','sty','sd','sdup'])$(k).oninput=()=>{editing='';sdraw()};
+$('sall').onclick=()=>{shown().forEach(r=>r.id&&picked.add(r.id));sdraw()};$('snone').onclick=()=>{picked.clear();sdraw()};
+$('slist').onchange=e=>{if(e.target.type!='checkbox')return;const id=e.target.closest('[data-id]').dataset.id;e.target.checked?picked.add(id):picked.delete(id);sdraw()};
+$('slist').onclick=e=>{const a=e.target.dataset.a;if(!a)return;const box=e.target.closest('[data-id]'),id=box.dataset.id;
+ if(a!='ok'){editing=a=='ed'?id:'';return sdraw()}
+ const code=clean(box.querySelector('.ec').value),type=box.querySelector('.et').value.trim();
+ if(bad(code)||!type)return alert(L('Mã hoặc loại đơn không hợp lệ','Invalid code or type'));
+ run(async()=>{await api({action:'updateScan',id,code,type});editing='';await fetchScans()})};
+$('scopy').onclick=async()=>{const list=shown(),sel=list.filter(r=>picked.has(r.id)),codes=[...new Set((sel.length?sel:list).map(r=>r.code))];if(!codes.length)return;
+ const text=($('sonly').checked?'':`Ngày ${new Date().toLocaleDateString('vi-VN',{day:'numeric',month:'numeric',year:'numeric'})} a nhận dc ${codes.length} đơn như sau\n`)+codes.join('\n');
+ try{await navigator.clipboard.writeText(text)}catch{const t=document.createElement('textarea');t.value=text;document.body.append(t);t.select();const ok=document.execCommand('copy');t.remove();if(!ok)return alert(text)}sst(L('Đã copy ','Copied ')+codes.length)};
+$('sxls').onclick=()=>book([{v:['Mã đơn','Thiết bị','Ngày giờ','Loại đơn','Nhân viên','Trùng']},...shown().map(r=>({v:[r.code,r.dev,r.time,r.type,r.emp,r.dup?'TRÙNG':''],red:r.dup}))],'danh-sach-sheet','DonHang');
+$('sdel').onclick=async()=>{const ids=[...picked];if(!ids.length)return sst(L('Chưa chọn đơn nào','Nothing selected'));
+ if(await ask(L('Xóa trên Google Sheet?','Delete from Google Sheet?'),L(`Sẽ xóa ${ids.length} đơn trên tab DonHang. Không hoàn tác trong app.`,`${ids.length} orders will be deleted from DonHang. No undo in the app.`),L('Xóa','Delete'),L('Hủy','Cancel')))run(async()=>{await api({action:'deleteScans',ids});picked.clear();await fetchScans()})};
+ready3=true;
+const tab=n=>{for(const i of [1,2,3]){$('t'+i).className=n==i?'on':'';$('s'+i).hidden=n!=i}if(n!=1)stopCam();if(n==2)refresh();if(n==3){sdraw();if(sheet())$('sl').click()}};for(const i of [1,2,3])$('t'+i).onclick=()=>tab(i);
 setLang();tab(1);sync();addEventListener('online',()=>{sync();refresh()});navigator.serviceWorker?.register('sw.js');
 </script></body></html>
